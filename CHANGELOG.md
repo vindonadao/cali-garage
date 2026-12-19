@@ -8,6 +8,17 @@ Versionamento por revisões: `rev-X.Y` onde:
 
 ---
 
+## rev-0.14.1 — Released (2026-12-19)
+
+### Correção
+O Vinicius abriu o site no Chrome e a tarja de férias cobria o menu. Causa: a altura da tarja (`--banner-h`, que empurra o header) só era medida no carregamento e no tick de 60s. Se a janela ficava mais estreita depois de abrir, ou a fonte chegava depois, a frase quebrava em mais linhas e o menu ficava no lugar antigo por até um minuto. A tarja de férias é mais alta que a de "fechado agora", por isso apareceu agora. O bug já existia antes.
+
+Agora a altura é medida de novo sempre que a tarja muda de tamanho (`ResizeObserver`, com `resize` como reserva) e quando as fontes terminam de carregar. Testado abrindo em 1440px e reduzindo para 900 e 390: o menu fica sempre 20px abaixo da tarja.
+
+`?v=` do `main.js` em `0.14.1` nas 8 páginas; o CSS não mudou.
+
+---
+
 ## rev-0.14 — Released (2026-12-19)
 
 ### Foco

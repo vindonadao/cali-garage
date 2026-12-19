@@ -321,9 +321,31 @@
     }
     b.hidden = false;
     document.body.classList.add('is-banner-on');
-    // Mede a altura real: no mobile a frase quebra em duas linhas.
+    syncBannerHeight();
+  }
+
+  // Altura real da tarja em --banner-h, que empurra o header para baixo.
+  // Medir só no tick deixava o menu coberto por até 60s quando a tarja
+  // mudava de altura depois: janela redimensionada, fonte chegando depois
+  // e quebrando a frase em mais uma linha (rev-0.14.1).
+  function syncBannerHeight() {
+    var b = document.getElementById('closed-banner');
+    if (!b || b.hidden) return;
     document.body.style.setProperty('--banner-h', b.offsetHeight + 'px');
   }
+
+  (function watchBannerHeight() {
+    var b = document.getElementById('closed-banner');
+    if (!b) return;
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(syncBannerHeight).observe(b);
+    } else {
+      window.addEventListener('resize', syncBannerHeight);
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(syncBannerHeight);
+    }
+  })();
 
   // Asterisco no "Pronto para resolver hoje?" do bloco final da home.
   // Fora do expediente o "hoje" não se cumpre, então ganha nota de rodapé.
