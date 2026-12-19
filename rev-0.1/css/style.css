@@ -1385,6 +1385,74 @@ p { color: var(--color-text-muted); }
   .closed-banner::before { animation: none; }
 }
 
+/* Tarja de recesso (rev-0.14): férias, recesso de fim de ano.
+   Amarelo de sinalização com fita zebrada embaixo, pra não passar por
+   mais uma tarja de "fechado agora". O selo pisca em ciclo de 1,6s,
+   bem abaixo do limite de 3 piscadas por segundo da WCAG 2.3.1, e fica
+   parado em prefers-reduced-motion. */
+.closed-banner.is-recesso {
+  background-color: #FFD21F;
+  color: #15100C;
+  border-bottom: 0;
+  padding: 0.65rem 1rem calc(0.65rem + 6px);
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.75rem;
+}
+.closed-banner.is-recesso[hidden] { display: none; }
+.closed-banner.is-recesso::before { display: none; }
+.closed-banner.is-recesso::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background-image: repeating-linear-gradient(-45deg, #15100C 0 10px, #FFD21F 10px 20px);
+}
+.banner-selo {
+  display: inline-block;
+  background-color: #15100C;
+  color: #FFD21F;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1;
+  padding: 0.38rem 0.7rem 0.32rem;
+  border-radius: 6px;
+  animation: selo-pisca 1.6s ease-in-out infinite;
+}
+@keyframes selo-pisca {
+  0%, 55%, 100% { opacity: 1; }
+  70%, 85%      { opacity: 0.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner-selo { animation: none; }
+}
+
+/* Selo de status do hero e aviso da página de contato no recesso. */
+.billboard-corner.status-recesso .dot {
+  background-color: #FFD21F;
+  box-shadow: 0 0 0 4px rgba(255, 210, 31, 0.28);
+}
+.horarios-aviso,
+.section-cream .contact-item .horarios-aviso {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  background-color: #FFD21F;
+  color: #15100C;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
 body.is-banner-on { padding-top: var(--banner-h, 2.6rem); }
 body.is-banner-on .site-header { top: calc(1.25rem + var(--banner-h, 2.6rem)); }
 @keyframes pulse {

@@ -122,6 +122,34 @@
     };
   }
 
+  // ============================================
+  // RECESSOS (rev-0.14)
+  // Períodos em que a oficina fecha fora do calendário de feriados:
+  // férias coletivas, recesso de fim de ano. Datas inclusivas, no fuso
+  // de São Paulo. Passado o 'fim', o site volta sozinho ao horário
+  // normal; a entrada antiga pode ficar aqui sem efeito.
+  // Para um recesso novo, basta acrescentar uma linha.
+  // ============================================
+  var RECESSOS = [
+    {
+      inicio: '2026-12-19', fim: '2027-01-03', estado: 'de férias', selo: 'Férias',
+      // Opcional: frase solta entre a volta e o aviso do WhatsApp.
+      brincadeira: 'Até lá, a gente não quer nem ouvir falar de carro.'
+    }
+  ];
+
+  function dataNum(ano, mes, dia) { return ano * 10000 + mes * 100 + dia; }
+  function isoNum(iso) { return parseInt(iso.replace(/-/g, ''), 10); }
+
+  function recessoEm(ano, mes, dia) {
+    var n = dataNum(ano, mes, dia);
+    for (var i = 0; i < RECESSOS.length; i++) {
+      var r = RECESSOS[i];
+      if (n >= isoNum(r.inicio) && n <= isoNum(r.fim)) return r;
+    }
+    return null;
+  }
+
   // Janelas em minutos desde a meia-noite: manhã 7h30–12h, tarde 14h–18h.
   var MANHA_INICIO = 7 * 60 + 30;
   var MANHA_FIM = 12 * 60;
@@ -130,6 +158,7 @@
 
   // 'aberto' | 'almoco' | 'fechado'
   function businessState(t) {
+    if (recessoEm(t.year, t.month, t.day)) return 'fechado';
     if (t.weekday === 'Sat' || t.weekday === 'Sun') return 'fechado';
     var hols = holidaysBR(t.year);
     if (hols[key(t.month, t.day)]) return 'fechado';
@@ -144,14 +173,21 @@
   function updateStatus() {
     var el = document.getElementById('biz-status');
     if (!el) return;
-    var estado = businessState(getBrazilNow());
+    var t = getBrazilNow();
+    var estado = businessState(t);
     var aberto = estado === 'aberto';
+    var rec = recessoEm(t.year, t.month, t.day);
     el.classList.toggle('status-open', aberto);
-    el.classList.toggle('status-closed', !aberto);
+    el.classList.toggle('status-closed', !aberto && !rec);
+    el.classList.toggle('status-recesso', !!rec);
     var txt = el.querySelector('.status-text');
     if (!txt) return;
     // No almoço o cliente precisa saber que voltamos hoje, não que fechou o dia.
-    if (estado === 'aberto') txt.textContent = 'Aberto agora';
+    if (rec) {
+      var nx = nextOpening(t);
+      txt.textContent = rec.selo + (nx ? ' · volta ' + nx.d + '/' + nx.m : '');
+    }
+    else if (estado === 'aberto') txt.textContent = 'Aberto agora';
     else if (estado === 'almoco') txt.textContent = 'Volta às 14h';
     else txt.textContent = 'Fechado agora';
   }
@@ -170,30 +206,51 @@
   var DIAS_EXTENSO = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
   var HORARIO_TXT = 'Funcionamos de segunda a sexta, 7h30 às 12h e 14h às 18h.';
 
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+    'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
   function isDiaUtil(weekdayNum, ano, mes, dia) {
     if (weekdayNum === 0 || weekdayNum === 6) return false;
+    if (recessoEm(ano, mes, dia)) return false;
     return !holidaysBR(ano)[key(mes, dia)];
   }
 
-  // Quando a oficina volta a atender. { dia: 'hoje'|'amanhã'|'seg'..., hora }
+  // Quando a oficina volta a atender.
+  // { dia: 'hoje'|'amanhã'|'seg'..., hora, wd, d, m } (wd = 0..6, d/m = data)
   function nextOpening(t) {
     var base = new Date(Date.UTC(t.year, t.month - 1, t.day));
     var min = t.hour * 60 + t.minute;
+    var wdHoje = base.getUTCDay();
 
-    if (isDiaUtil(base.getUTCDay(), t.year, t.month, t.day)) {
-      if (min < MANHA_INICIO) return { dia: 'hoje', hora: '7h30' };
-      if (min >= MANHA_FIM && min < TARDE_INICIO) return { dia: 'hoje', hora: '14h' };
+    if (isDiaUtil(wdHoje, t.year, t.month, t.day)) {
+      if (min < MANHA_INICIO) return { dia: 'hoje', hora: '7h30', wd: wdHoje, d: t.day, m: t.month };
+      if (min >= MANHA_FIM && min < TARDE_INICIO) return { dia: 'hoje', hora: '14h', wd: wdHoje, d: t.day, m: t.month };
     }
 
-    for (var i = 1; i <= 30; i++) {
+    // 90 dias cobrem qualquer recesso realista somado aos feriados.
+    for (var i = 1; i <= 90; i++) {
       var n = new Date(base.getTime() + i * 86400000);
       var ano = n.getUTCFullYear();
       var mes = n.getUTCMonth() + 1;
       var dia = n.getUTCDate();
       if (!isDiaUtil(n.getUTCDay(), ano, mes, dia)) continue;
-      return { dia: i === 1 ? 'amanhã' : DIAS_CURTOS[n.getUTCDay()], hora: '7h30' };
+      return {
+        dia: i === 1 ? 'amanhã' : DIAS_CURTOS[n.getUTCDay()],
+        hora: '7h30', wd: n.getUTCDay(), d: dia, m: mes
+      };
     }
     return null;
+  }
+
+  // Frase do recesso. Dá a data cheia da volta: em férias, "segunda" sozinha
+  // não diz qual segunda.
+  function recessoLabel(t, rec) {
+    var nx = nextOpening(t);
+    var frase = 'A oficina está ' + rec.estado;
+    if (!nx) return frase + '.';
+    return frase + ' e volta na ' + DIAS_EXTENSO[nx.wd] + ', ' + nx.d + ' de ' +
+      MESES[nx.m - 1] + '.' + (rec.brincadeira ? ' ' + rec.brincadeira : '') +
+      ' O WhatsApp é liberado no dia ' + nx.d + ', às ' + nx.hora + '.';
   }
 
   // curto = rótulo do botão do topo, que não pode quebrar linha no mobile.
@@ -216,6 +273,8 @@
   // Diz explicitamente que o WhatsApp destrava junto com a oficina, senão o
   // visitante acha que o botão quebrou em vez de estar fora de horário.
   function bannerLabel(t) {
+    var rec = recessoEm(t.year, t.month, t.day);
+    if (rec) return recessoLabel(t, rec);
     var nx = nextOpening(t);
     if (!nx) return 'Fechado agora.';
     if (nx.dia === 'hoje') {
@@ -236,11 +295,30 @@
     if (!b) return;
     if (aberto) {
       b.hidden = true;
+      b.classList.remove('is-recesso');
       document.body.classList.remove('is-banner-on');
       document.body.style.removeProperty('--banner-h');
       return;
     }
-    b.textContent = bannerLabel(t) + ' ' + HORARIO_TXT;
+    var rec = recessoEm(t.year, t.month, t.day);
+    b.classList.toggle('is-recesso', !!rec);
+    if (rec) {
+      // Faixa amarela com selo. Sem o horário normal no fim: a frase já
+      // diz quando volta, e no celular a faixa ficaria com 4 linhas.
+      b.textContent = '';
+      var selo = document.createElement('span');
+      selo.className = 'banner-selo';
+      selo.textContent = rec.selo;
+      var frase = document.createElement('span');
+      frase.className = 'banner-frase';
+      frase.textContent = recessoLabel(t, rec);
+      b.appendChild(selo);
+      // Espaço só para leitor de tela e cópia; no flex ele não ocupa lugar.
+      b.appendChild(document.createTextNode(' '));
+      b.appendChild(frase);
+    } else {
+      b.textContent = bannerLabel(t) + ' ' + HORARIO_TXT;
+    }
     b.hidden = false;
     document.body.classList.add('is-banner-on');
     // Mede a altura real: no mobile a frase quebra em duas linhas.
@@ -330,11 +408,28 @@
     }
   }
 
+  // Aviso dentro do bloco de horário da página de contato, que é para onde
+  // os CTAs apontam com a oficina fechada. Sem ele, quem clica chega a uma
+  // tabela de horário normal em plenas férias.
+  function updateHorariosAviso(t) {
+    var el = document.getElementById('horarios-aviso');
+    if (!el) return;
+    var rec = recessoEm(t.year, t.month, t.day);
+    if (!rec) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.textContent = recessoLabel(t, rec);
+    el.hidden = false;
+  }
+
   function tick() {
     var t = getBrazilNow();
     var aberto = businessState(t) === 'aberto';
     updateStatus();
     updateClosedBanner(t, aberto);
+    updateHorariosAviso(t);
     updateCtaAsterisk(t, aberto);
     updateWhatsappCtas();
   }

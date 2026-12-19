@@ -8,6 +8,29 @@ Versionamento por revisões: `rev-X.Y` onde:
 
 ---
 
+## rev-0.14 — Released (2026-12-19)
+
+### Foco
+A oficina entra de férias em 19/12/2026 e volta na segunda, 04/01/2027. O site precisa avisar isso, e com destaque: a tarja normal de "fechado agora" diria "abre seg às 7h30" na segunda, 21/12, o que seria falso.
+
+### Recessos no cálculo de horário (`js/main.js`)
+- Lista `RECESSOS` com início e fim inclusivos. Dia de recesso conta como fechado e não conta como dia útil, então o "quando volta" pula o período inteiro.
+- **Volta sozinho ao normal:** passado o `fim`, a entrada não tem mais efeito. Para um recesso futuro, basta acrescentar uma linha.
+- Busca do próximo dia útil subiu de 30 para 90 dias, para caber qualquer recesso somado aos feriados.
+
+### O que muda na tela durante o recesso
+- **Tarja do topo** em amarelo de sinalização com fita zebrada embaixo e selo **FÉRIAS** piscando. O ciclo é de 1,6s, bem abaixo do limite de 3 piscadas por segundo da WCAG 2.3.1, e fica parado em `prefers-reduced-motion`. A frase dá a data cheia da volta ("segunda, 4 de janeiro"), porque "segunda" sozinha não diz qual. Leva uma brincadeira pedida pelo Vinicius, em campo próprio do recesso (`brincadeira`): "Até lá, a gente não quer nem ouvir falar de carro."
+- **Selo de status do hero:** "Férias · volta 4/1", com ponto amarelo.
+- **Página de contato:** aviso amarelo dentro do bloco de horário, que é para onde os CTAs apontam com a oficina fechada.
+- CTAs de WhatsApp, nota do asterisco e tooltips usam a mesma frase.
+
+### Testado com data simulada
+18/12 10h (aberto, sem tarja) · 19/12 15h e 22/12 10h (férias) · 03/01 20h (último dia, férias) · 04/01 7h (tarja normal, "liberado hoje às 7h30") · 04/01 10h (aberto). Sem erro de JS.
+
+`?v=` em `0.14.0` nas 8 páginas.
+
+---
+
 ## rev-0.13.2 — Released (2026-10-02)
 
 ### Correção
